@@ -1,0 +1,7 @@
+{
+ "model": "prior team win-rate diff logistic (expanding, no leakage)",
+ "eval_games": 1239,
+ "accuracy": 0.6336,
+ "logloss": 0.6427,
+ "baseline_majority_blue": 0.5285
+}

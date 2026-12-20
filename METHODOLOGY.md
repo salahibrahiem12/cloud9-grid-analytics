@@ -1,0 +1,2 @@
+# Cloud9 Cat 2 — methodology draft
+Draft board with Fearless lockout across a series; features = mean champion win-rate diff + synergy diff + pick-count diff; stdlib logistic win-probability, 5-fold CV. Real aggregates computed locally from GRID starter meta/series (proprietary, hackathon-only; data never committed, only aggregate stats/charts/code shipped). Synthetic skeleton CV 0.672 labelled synthetic; real-aggregate CV reported separately once computed. Limitations: draft-only features ignore player form, side, patch, bans value.

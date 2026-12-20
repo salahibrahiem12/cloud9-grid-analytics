@@ -1,0 +1,64 @@
+{
+ "source": "GRID starter meta/games.csv (proprietary hackathon-only; aggregates only, data not committed)",
+ "lol_games_finished": 1739,
+ "blue_side_win_rate": 0.5285,
+ "teams_ge30_top10": [
+  {
+   "team": "Gen.G Esports",
+   "games": 121,
+   "win_rate": 0.744
+  },
+  {
+   "team": "Team Liquid Honda",
+   "games": 32,
+   "win_rate": 0.688
+  },
+  {
+   "team": "G2 Esports",
+   "games": 131,
+   "win_rate": 0.687
+  },
+  {
+   "team": "FlyQuest",
+   "games": 113,
+   "win_rate": 0.664
+  },
+  {
+   "team": "Karmine Corp",
+   "games": 162,
+   "win_rate": 0.636
+  },
+  {
+   "team": "Cloud9 Kia",
+   "games": 142,
+   "win_rate": 0.634
+  },
+  {
+   "team": "T1",
+   "games": 114,
+   "win_rate": 0.632
+  },
+  {
+   "team": "Hanwha Life Esports",
+   "games": 120,
+   "win_rate": 0.625
+  },
+  {
+   "team": "Team Liquid Alienware",
+   "games": 57,
+   "win_rate": 0.614
+  },
+  {
+   "team": "100 Thieves",
+   "games": 69,
+   "win_rate": 0.58
+  }
+ ],
+ "champions": 155,
+ "most_played_champion": {
+  "title": "lol",
+  "character_id": "159758c6-e12b-32cc-8b30-a3eec29d655c",
+  "name": "Xin Zhao",
+  "games_played": "501"
+ }
+}
