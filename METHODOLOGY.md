@@ -1,2 +1,39 @@
-# Cloud9 Cat 2 — methodology draft
-Draft board with Fearless lockout across a series; features = mean champion win-rate diff + synergy diff + pick-count diff; stdlib logistic win-probability, 5-fold CV. Real aggregates computed locally from GRID starter meta/series (proprietary, hackathon-only; data never committed, only aggregate stats/charts/code shipped). Synthetic skeleton CV 0.672 labelled synthetic; real-aggregate CV reported separately once computed. Limitations: draft-only features ignore player form, side, patch, bans value.
+# Methodology
+
+## Real GRID model (headline result)
+
+- **Data:** GRID starter meta/games, 1,739 finished League of Legends
+  games. Raw data is proprietary/hackathon-only: computed locally,
+  never committed; only aggregates (`real_aggregates.json`) and the
+  model summary (`real_model.json`) ship.
+- **Model:** logistic regression on the difference in prior team
+  win rates (blue prior win rate − red prior win rate).
+- **Leakage protocol (expanding window):** each game is predicted only
+  from games that finished before it; team priors update after the
+  prediction. No future information, no test-set tuning.
+- **Evaluation:** 1,239 evaluation games (after the warm-up needed for
+  priors to exist): accuracy **0.6336** (785/1,239), log loss
+  **0.6427**, vs blue-side majority baseline 0.5285 (+0.1051).
+  Wilson 95% CI [0.6064, 0.6600]; `real_model_stats.py` recomputes
+  this and the baseline comparison from the committed aggregates.
+
+## Fearless draft board (pipeline/demo layer)
+
+- Picks/bans with series-wide Fearless lockout: champions picked in an
+  earlier game of a series cannot be picked again (`end_game_fearless`).
+- Features: mean champion win-rate difference, synergy difference,
+  pick-count difference (scaled ×10 for gradient descent).
+- Win-probability model: stdlib logistic regression, full-batch
+  gradient descent, stable sigmoid; out-of-fold metrics report
+  accuracy, log loss, Brier score and 10-bin calibration ECE
+  (`cv_metrics`).
+- This layer runs on clearly-labelled **synthetic** sample champions
+  for tests/demo; its CV scores are pipeline checks, not GRID results.
+
+## Limitations
+
+Draft-only features ignore player form, side, patch and ban value.
+Prior-win-rate features are deliberately simple to stay leakage-free;
+they cannot capture roster changes or patch shifts. Calibration of the
+real expanding-window probabilities and player/patch features are the
+next steps.
