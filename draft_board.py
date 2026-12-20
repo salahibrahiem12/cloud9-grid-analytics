@@ -44,7 +44,10 @@ class DraftBoard:
         self.blue_picks, self.red_picks, self.blue_bans, self.red_bans = [], [], [], []
 
     def features(self):
-        """Draft features for win-prob: mean sample WR diff + synergy diff."""
+        """Return scaled win-rate and synergy differences, plus pick-count edge.
+
+        An empty side has a default sample win rate of 0.5 and no synergy.
+        """
         def side(picks):
             if not picks: return 0.5, 0.0
             wr = sum(SAMPLE_CHAMPIONS[c][1] for c in picks) / len(picks)
