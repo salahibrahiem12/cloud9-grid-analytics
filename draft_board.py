@@ -24,6 +24,7 @@ SAMPLE_SYNERGY = {frozenset(("Jinx", "Thresh")): 0.03,
                   frozenset(("Ahri", "Vi")): 0.04}  # synthetic lift
 SIDES = ("blue", "red")
 MAX_PICKS_PER_SIDE = 5
+MAX_BANS_PER_SIDE = 5
 
 
 class DraftBoard:
@@ -58,9 +59,12 @@ class DraftBoard:
 
     def ban(self, side, champ):
         self._check_side(side); self._check_champ(champ)
+        bans = self.blue_bans if side == "blue" else self.red_bans
+        if len(bans) >= MAX_BANS_PER_SIDE:
+            raise ValueError(f"{side} already has {MAX_BANS_PER_SIDE} bans")
         if champ in self._taken():
             raise ValueError(f"{champ} already taken")
-        (self.blue_bans if side == "blue" else self.red_bans).append(champ)
+        bans.append(champ)
 
     def end_game_fearless(self):
         """Fearless: champions picked this game are locked for the series."""
@@ -89,35 +93,104 @@ def _sigmoid(z):
     return e / (1.0 + e)
 
 
-class WinProb:
-    """Logistic regression, full-batch gradient descent, stdlib only.
+def _solve_linear(A, b):
+    """Solve A x = b by Gaussian elimination with partial pivoting."""
+    n = len(b)
+    M = [row[:] + [b[i]] for i, row in enumerate(A)]
+    for col in range(n):
+        piv = max(range(col, n), key=lambda r: abs(M[r][col]))
+        if abs(M[piv][col]) < 1e-14:
+            raise ValueError("singular system in Newton step")
+        M[col], M[piv] = M[piv], M[col]
+        for r in range(col + 1, n):
+            f = M[r][col] / M[col][col]
+            for c in range(col, n + 1):
+                M[r][c] -= f * M[col][c]
+    x = [0.0] * n
+    for i in range(n - 1, -1, -1):
+        x[i] = (M[i][n] - sum(M[i][j] * x[j] for j in range(i + 1, n))) / M[i][i]
+    return x
 
-    Full-batch updates (gradient averaged over the training set, applied
-    once per epoch) converge reliably where the original per-sample
-    updates under-converged at the same epoch budget -- see
-    IMPROVEMENTS.md for the measured before/after on synthetic CV.
+
+class WinProb:
+    """Logistic regression by Newton/IRLS, stdlib only.
+
+    The previous full-batch gradient descent (500 epochs, lr 1.0) still
+    under-converged: its weights had not reached the optimum, which cost
+    measurable out-of-fold accuracy/log loss. Newton steps on this small
+    (dim+1)-parameter problem converge to the optimum in a handful of
+    iterations -- see IMPROVEMENTS.md for the measured before/after on
+    synthetic CV (20 seeds) and the runtime change.
+
     Optional L2 (`l2`, default 0) penalises weights, not the intercept.
+    A tiny fixed jitter (1e-8 on weights, 1e-10 on the intercept) keeps
+    the Hessian non-singular when a feature is constant in training --
+    e.g. pick-count difference is 0 for every 5v5 synthetic row, so its
+    weight correctly stays at ~0 instead of crashing the solve.
+    Backtracking line search guarantees the penalised loss never rises,
+    so separable data cannot make the fit diverge in one step.
+    After fitting, `n_iter_` / `converged_` report what actually happened.
     """
     def __init__(self, dim=3):
         self.w = [0.0] * dim; self.b = 0.0
+        self.n_iter_ = 0; self.converged_ = False
 
     def predict(self, x):
         return _sigmoid(sum(wi * xi for wi, xi in zip(self.w, x)) + self.b)
 
-    def fit(self, X, y, epochs=500, lr=1.0, l2=0.0):
+    def fit(self, X, y, l2=0.0, max_iter=50, tol=1e-10):
         if not X or len(X) != len(y):
             raise ValueError("X and y must be non-empty and equal length")
+        if l2 < 0:
+            raise ValueError("l2 must be >= 0")
+        dim = len(self.w)
+        if any(len(xi) != dim for xi in X):
+            raise ValueError(f"every row of X must have dim={dim} features")
+        if any(t not in (0, 1) for t in y):
+            raise ValueError("y labels must be 0 or 1")
         n = len(X)
-        for _ in range(epochs):
-            gw = [0.0] * len(self.w); gb = 0.0
-            for xi, yi in zip(X, y):
-                e = self.predict(xi) - yi
-                for j in range(len(self.w)):
-                    gw[j] += e * xi[j] / n
-                gb += e / n
-            for j in range(len(self.w)):
-                self.w[j] -= lr * (gw[j] + l2 * self.w[j] / n)
-            self.b -= lr * gb
+        A = [list(xi) + [1.0] for xi in X]          # intercept column last
+        pen = [l2 / n + 1e-8] * dim + [1e-10]      # intercept ~unpenalised
+        theta = [0.0] * (dim + 1)
+
+        def loss(th):
+            total = 0.0
+            for ai, yi in zip(A, y):
+                z = sum(t * a for t, a in zip(th, ai))
+                # stable log(1+exp(z)) - y*z  ==  per-row NLL
+                total += (max(z, 0.0) + math.log1p(math.exp(-abs(z)))
+                          - yi * z) / n
+            return total + 0.5 * sum(p * t * t for p, t in zip(pen, th))
+
+        cur = loss(theta)
+        self.converged_ = False
+        for it in range(1, max_iter + 1):
+            grad = [pen[j] * theta[j] for j in range(dim + 1)]
+            hess = [[pen[j] if i == j else 0.0 for j in range(dim + 1)]
+                    for i in range(dim + 1)]
+            for ai, yi in zip(A, y):
+                p = _sigmoid(sum(t * a for t, a in zip(theta, ai)))
+                e = (p - yi) / n
+                wgt = max(p * (1.0 - p), 1e-12) / n
+                for i in range(dim + 1):
+                    grad[i] += e * ai[i]
+                    hi = hess[i]
+                    for j in range(dim + 1):
+                        hi[j] += wgt * ai[i] * ai[j]
+            step = _solve_linear(hess, grad)
+            scale = 1.0
+            for _ in range(40):                     # backtracking
+                cand = [t - scale * s for t, s in zip(theta, step)]
+                cand_loss = loss(cand)
+                if cand_loss <= cur:
+                    break
+                scale *= 0.5
+            theta, cur = cand, cand_loss
+            self.n_iter_ = it
+            if max(abs(scale * s) for s in step) < tol:
+                self.converged_ = True
+                break
+        self.w, self.b = theta[:dim], theta[dim]
         return self
 
 

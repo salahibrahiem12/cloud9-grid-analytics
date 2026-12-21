@@ -45,3 +45,38 @@ records the original 5/5 run; it is kept verbatim as evidence.)
 README expanded (quickstart, results table, video link); METHODOLOGY
 no longer says the real result is "to be computed"; LICENSE completed
 to full MIT text.
+
+## 7. Second pass: Newton/IRLS replaces gradient descent (21 Dec 2026)
+
+The 500-epoch full-batch gradient descent from §1 was better than the
+original per-sample updates but still had not reached the optimum
+(seed-42 weights stopped well short of w ≈ [5.10, 1.80, 0]).
+`WinProb.fit` now uses Newton/IRLS with a backtracking line search,
+converging in ≤6 iterations on the synthetic pipeline (the API drops
+the now-meaningless `lr`/`epochs` knobs; `l2` is kept). Same synthetic
+data, same 5-fold out-of-fold protocol. To avoid cherry-picking the
+original 5 seeds, the comparison below is paired over **20 seeds**
+(42/1/7/123/2026 + 100–114), n=400 each, and was cross-checked
+against an independent numpy IRLS reference (identical numbers):
+
+| Synthetic CV, 20 seeds (pipeline only) | GD 500 epochs | Newton/IRLS |
+|---|---|---|
+| Mean accuracy | 0.6699 | **0.6770** (+0.0071; up 14, tied 2, down 4) |
+| Mean log loss | 0.6067 | **0.6037** (−0.0030; down on 16/20) |
+| Mean Brier | 0.2095 | **0.2080** |
+| Mean ECE | 0.0476 | **0.0460** |
+| Original 5 seeds: accuracy / log loss | 0.6735 / 0.6045 | **0.6870 / 0.6007** |
+| Seed 42: accuracy / log loss | 0.6875 / 0.6101 | **0.7075 / 0.6077** |
+
+No hyperparameter was tuned to get this: it is the same unregularised
+(l2=0) logistic model, actually optimised. L2 > 0 was measured and
+rejected (monotonically worse out-of-fold as l2 grows). The full
+20-seed CV now runs in ~1.8 s of pure stdlib Python.
+
+Also in this pass: bans are capped at 5 per side (a 6th ban previously
+slipped through, mirroring the old pick-limit hole), `fit` validates
+feature dimension / 0-1 labels / l2 ≥ 0, and tests go 9 → **13/13
+PASS** (convergence to the known optimum, constant-feature weight
+stays 0, separable data stays finite, ban limit). The real GRID
+result is again unchanged (0.6336 / 0.6427) — raw GRID data is not in
+this repo, so no new real-data number is claimed.

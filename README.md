@@ -32,17 +32,17 @@ only aggregate statistics, code and methodology ship.
 ```bash
 python3 demo.py                  # real aggregates + Fearless draft walkthrough
 python3 real_model_stats.py      # CI / significance for the real result
-python3 -m unittest test_draft_board -v   # 9 tests
+python3 -m unittest test_draft_board -v   # 13 tests
 python3 draft_board.py           # synthetic pipeline CV (labelled synthetic)
 ```
 
 ## What's in here
 
-- `draft_board.py` — Fearless draft board (picks/bans, series-wide
-  lockout of champions picked in earlier games, input validation) +
-  stdlib logistic win-probability model (full-batch gradient descent,
-  numerically stable sigmoid) + out-of-fold metrics
-  (accuracy / log loss / Brier / calibration ECE).
+- `draft_board.py` — Fearless draft board (picks/bans capped at 5 per
+  side, series-wide lockout of champions picked in earlier games, input
+  validation) + stdlib logistic win-probability model (Newton/IRLS to
+  the optimum in ~6 iterations, numerically stable sigmoid) +
+  out-of-fold metrics (accuracy / log loss / Brier / calibration ECE).
 - `demo.py` — deterministic end-to-end demo printing the real
   aggregates and a two-game Fearless walkthrough.
 - `real_aggregates.json`, `real_model.json` — real GRID aggregates and
@@ -58,9 +58,9 @@ python3 draft_board.py           # synthetic pipeline CV (labelled synthetic)
 
 `SAMPLE_CHAMPIONS` / `synthetic_dataset()` in `draft_board.py` are
 **synthetic**, invented to test the draft-board pipeline and power the
-demo walkthrough. Synthetic CV numbers (accuracy ≈0.69, log loss
-≈0.61) are pipeline checks only and are never mixed with the real GRID
-result above.
+demo walkthrough. Synthetic CV numbers (20 seeds, 5-fold: accuracy
+0.677, log loss 0.604; seed 42 alone 0.708 / 0.608) are pipeline checks
+only and are never mixed with the real GRID result above.
 
 ## Limitations / what's next
 

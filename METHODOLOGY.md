@@ -22,9 +22,12 @@
 - Picks/bans with series-wide Fearless lockout: champions picked in an
   earlier game of a series cannot be picked again (`end_game_fearless`).
 - Features: mean champion win-rate difference, synergy difference,
-  pick-count difference (scaled ×10 for gradient descent).
-- Win-probability model: stdlib logistic regression, full-batch
-  gradient descent, stable sigmoid; out-of-fold metrics report
+  pick-count difference (win-rate/synergy differences scaled ×10).
+- Win-probability model: stdlib logistic regression fitted by
+  Newton/IRLS (converges to the optimum in ~6 iterations; a tiny
+  Hessian jitter keeps constant features, e.g. pick-count difference
+  in 5v5 rows, from making the solve singular), stable sigmoid;
+  out-of-fold metrics report
   accuracy, log loss, Brier score and 10-bin calibration ECE
   (`cv_metrics`).
 - This layer runs on clearly-labelled **synthetic** sample champions
